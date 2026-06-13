@@ -1,95 +1,109 @@
-import { useState, useEffect } from 'react';
-import { ThemeProvider } from './context/ThemeContext';
-import { Navbar } from './components/Navbar';
-import { Footer } from './components/Footer';
-import { ScrollToTop } from './components/ScrollToTop';
-import { Hero } from './sections/Hero';
-import { About } from './sections/About';
-import { Services } from './sections/Services';
-import { Technologies } from './sections/Technologies';
-import { Portfolio } from './sections/Portfolio';
-import { Testimonials } from './sections/Testimonials';
-import { Pricing } from './sections/Pricing';
-import { FAQ } from './sections/FAQ';
-import { BlogPreview } from './sections/BlogPreview';
-import { Contact } from './sections/Contact';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Cpu } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AUTH_CREDENTIALS, AUTH_USER } from './constants/auth';
+import {
+  ACCOUNT_SUMMARY,
+  BANK_CARD,
+  BUDGET_CATEGORIES,
+  QUICK_ACTIONS,
+  SAVINGS_VAULTS,
+  TRANSACTIONS,
+} from './constants/mockData';
+import type { SecuritySettings, UserSession } from './types/index';
+import { SidebarNav } from './components/SidebarNav';
+import { TopHeader } from './components/TopHeader';
+import { Toast } from './components/Toast';
+import AnalyticsScreen from './screens/AnalyticsScreen';
+import DashboardScreen from './screens/DashboardScreen';
+import LedgerScreen from './screens/LedgerScreen';
+import LoginScreen from './screens/LoginScreen';
+import SecurityScreen from './screens/SecurityScreen';
 
-function LandingPageContent() {
-  const [loading, setLoading] = useState(true);
+type ViewKey = 'dashboard' | 'ledger' | 'security' | 'analytics';
+
+type ToastVariant = 'success' | 'error' | 'info';
+
+const INITIAL_SETTINGS: SecuritySettings = {
+  freezeCard: false,
+  allowInternational: true,
+  dailyAtmLimit: 450,
+};
+
+function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeView, setActiveView] = useState<ViewKey>('dashboard');
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [securitySettings, setSecuritySettings] = useState<SecuritySettings>(INITIAL_SETTINGS);
+  const [toast, setToast] = useState<{ message: string; variant: ToastVariant } | null>(null);
+  const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1800);
-    return () => clearTimeout(timer);
+    const timer = window.setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  return (
-    <AnimatePresence mode="wait">
-      {loading ? (
-        <motion.div
-          key="preloader"
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ duration: 0.5, ease: 'easeInOut' }}
-          className="fixed inset-0 z-50 bg-[#030014] flex flex-col items-center justify-center text-white"
-        >
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            className="flex flex-col items-center gap-4"
-          >
-            <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-violet-500/25 border border-white/10">
-              <Cpu className="w-8 h-8 animate-pulse text-white" />
-              <div className="absolute inset-0 rounded-2xl border border-cyan-400 animate-ping opacity-25" />
-            </div>
-            <span className="font-outfit font-extrabold text-2xl tracking-wider uppercase bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent">
-              Synapse Digital
-            </span>
-            <div className="flex gap-1.5 mt-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-violet-600 animate-bounce" />
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-bounce [animation-delay:0.2s]" />
-              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-bounce [animation-delay:0.4s]" />
-            </div>
-          </motion.div>
-        </motion.div>
-      ) : (
-        <motion.div
-          key="main-app"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-          className="min-h-screen flex flex-col"
-        >
-          <Navbar />
-          <main className="flex-grow">
-            <Hero />
-            <About />
-            <Services />
-            <Technologies />
-            <Portfolio />
-            <Testimonials />
-            <Pricing />
-            <FAQ />
-            <BlogPreview />
-            <Contact />
-          </main>
-          <Footer />
-          <ScrollToTop />
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
-export function App() {
+  const handleLogin = (email: string, password: string) => {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email)) {
+      return 'Enter a valid email address.';
+    }
+    if (email !== AUTH_CREDENTIALS.email || password !== AUTH_CREDENTIALS.password) {
+      return 'Credentials do not match our secure records.';
+    }
+
+    setSession(AUTH_USER);
+    setIsAuthenticated(true);
+    setToast({ message: 'Welcome back, premium member.', variant: 'success' });
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setSession(null);
+    setActiveView('dashboard');
+    setToast({ message: 'You have signed out successfully.', variant: 'info' });
+  };
+
+  const currentDate = useMemo(
+    () => currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
+    [currentTime],
+  );
+
+  const currentClock = useMemo(
+    () => currentTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }),
+    [currentTime],
+  );
+
   return (
-    <ThemeProvider>
-      <LandingPageContent />
-    </ThemeProvider>
+    <div className="min-h-screen bg-[#0b132b] text-slate-100">
+      {toast ? <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} /> : null}
+      {isAuthenticated ? (
+        <div className="relative flex min-h-screen overflow-hidden">
+          <SidebarNav active={activeView} onNavigate={setActiveView} onLogout={handleLogout} />
+          <main className="flex-1 px-4 pb-44 pt-8 lg:px-10 lg:pb-10">
+            <div className="mx-auto w-full max-w-[1600px]">
+              <TopHeader currentTime={currentClock} currentDate={currentDate} session={session ?? AUTH_USER} />
+              <div className="glass-panel border border-white/10 p-6 shadow-2xl shadow-slate-950/30 lg:p-8">
+                {activeView === 'dashboard' && (
+                  <DashboardScreen summary={ACCOUNT_SUMMARY} card={BANK_CARD} quickActions={QUICK_ACTIONS} />
+                )}
+                {activeView === 'ledger' && <LedgerScreen transactions={TRANSACTIONS} />}
+                {activeView === 'security' && (
+                  <SecurityScreen settings={securitySettings} onUpdateSettings={setSecuritySettings} />
+                )}
+                {activeView === 'analytics' && <AnalyticsScreen budgets={BUDGET_CATEGORIES} savings={SAVINGS_VAULTS} />}
+              </div>
+            </div>
+          </main>
+        </div>
+      ) : (
+        <LoginScreen onLogin={handleLogin} />
+      )}
+    </div>
   );
 }
 
